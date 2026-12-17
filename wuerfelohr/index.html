@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Würfelohr</title>
+<meta name="claude:search" content="Würfelohr versucht zu erraten, welche Zahl ein Würfel unter einem geschüttelten Becher zeigt, nur aus dem Klang der Aufpralle und der Becherbewegung im Video. Links das Video, rechts eine 3D-Physiksimulation mit Drahtgitter-Becher, unten eine Zeitleiste mit Tonspur, erkannten Hits und Sim-Kontakten. Man nimmt einen eigenen Clip auf oder schaut die Demo, bekommt eine Vorhersage mit Sicherheit und führt eine ehrliche Trefferbilanz. Ähnlich einer Physik-Rekonstruktion oder einem Würfel-Experiment.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#e8e4dc,#121314);--panel:light-dark(#f6f3ed,#1b1c1d);--card:light-dark(#fbfaf7,#202123);
+  --ink:light-dark(#1c1c1a,#ecebe6);--mute:light-dark(#6f6b63,#9c998f);--line:light-dark(#d8d2c6,#2f3032);
+  --teal:light-dark(#1b9488,#3cc4b5);--violet:light-dark(#6455d4,#9284f2);--orange:light-dark(#e0811f,#f0a04a);
+  --good:light-dark(#1d7f48,#4cc386);--bad:light-dark(#bf3f27,#f07a5f);--accent:var(--orange)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+button,label.btn{font:inherit;color:inherit}
+.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,monospace}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+claude-header,.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:18px 0 14px}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0;font-weight:700;letter-spacing:-.02em}
+.top p{margin:0;color:var(--mute);max-width:56ch;flex:1 1 320px}
+.app{display:grid;gap:16px;grid-template-columns:minmax(0,1fr) 340px;align-items:start}
+@media(max-width:980px){.app{grid-template-columns:minmax(0,1fr)}}
+.stage{background:var(--panel);border-radius:14px;padding:10px;display:grid;gap:10px;position:relative}
+.stage.drop{outline:3px dashed var(--teal);outline-offset:-6px}
+.panels{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.panel{position:relative;margin:0;border-radius:9px;overflow:hidden;aspect-ratio:4/5;background:var(--card)}
+@media(min-width:981px){.panel{aspect-ratio:auto;height:min(62vh,560px)}}
+.panel video,.panel canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.panel video{object-fit:cover;background:#000}
+.chip{position:absolute;left:10px;bottom:10px;background:var(--card);color:var(--ink);font-size:13px;line-height:1.3;font-weight:500;padding:4px 10px;border-radius:7px;box-shadow:0 1px 2px rgba(0,0,0,.12);max-width:calc(100% - 20px)}
+.chip.good{background:var(--good);color:#fff}.chip.bad{background:var(--bad);color:#fff}
+.meta{position:absolute;right:10px;top:9px;font-size:12px;color:var(--mute)}
+#rim{position:absolute;left:10px;top:9px;font-size:12px;color:var(--mute)}
+@media(max-width:700px){.meta,#rim .u{display:none}}
+#rim b{color:var(--teal);font-weight:500}
+#vlab{position:absolute;left:0;top:0;font-size:12px;background:var(--card);border:1px solid var(--line);padding:1px 6px;border-radius:4px;white-space:nowrap;pointer-events:none;will-change:transform}
+#lead{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#lead polyline{fill:none;stroke:var(--ink);stroke-width:1;opacity:.55}
+#busy{position:absolute;inset:auto 14px 46px 14px;display:grid;gap:6px;font-size:13px}
+#busy[hidden]{display:none}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--orange);transition:width .15s}
+.tl{position:relative;background:var(--card);border-radius:9px;height:168px;touch-action:none;cursor:ew-resize}
+@media(max-width:600px){.tl{height:136px}}
+.tl canvas{position:absolute;inset:0;width:100%;height:100%}
+#foot{margin:0;font-size:12px;color:var(--mute);padding:0 4px 2px}
+.side{display:grid;gap:16px}
+.card{background:var(--panel);border-radius:14px;padding:16px;display:grid;gap:12px}
+.card h2{font-size:17px;margin:0;font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:500;font-size:15px}
+.btn:hover{border-color:var(--mute)}
+.btn.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn svg{width:18px;height:18px}
+:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.seg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.seg button{min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer;font-weight:600;padding:0}
+.seg button[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff}
+.lbl{font-size:13px;color:var(--mute);margin:0}
+.pred{display:flex;align-items:center;gap:16px}
+.pred svg{width:76px;height:76px;flex:none}
+.pred .num{font-size:44px;font-weight:700;line-height:1}
+.pred .sub{font-size:13px;color:var(--mute)}
+.dist{display:grid;gap:5px}
+.dist div{display:grid;grid-template-columns:18px minmax(0,1fr) 38px;align-items:center;gap:8px;font-size:13px}
+.dist span.b{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.dist span.b i{display:block;height:100%;background:var(--violet)}
+.dist div.on span.b i{background:var(--orange)}
+.dist em{font-style:normal;text-align:end;color:var(--mute)}
+.faces{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
+.faces button{aspect-ratio:1;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);cursor:pointer;padding:6px}
+.faces button svg{width:100%;height:100%;display:block}
+.faces button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+#verdict{margin:0;font-weight:600}
+#verdict.good{color:var(--good)}#verdict.bad{color:var(--bad)}
+#status{margin:0;font-size:13px;color:var(--mute);min-height:1.3em}
+.stat{display:grid;gap:4px}
+.stat p{margin:0;font-size:14px}
+.stat .track{position:relative;height:10px;border-radius:5px;background:var(--line)}
+.stat .track i{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:var(--teal)}
+.stat .track b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);left:16.67%}
+.how{margin:28px 0 40px;display:grid;gap:18px}
+.how h2{font-size:26px;line-height:1.15;margin:0}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;list-style:none;margin:0;padding:0;counter-reset:s}
+@media(max-width:900px){.steps{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:520px){.steps{grid-template-columns:minmax(0,1fr)}}
+.steps li{background:var(--panel);border-radius:12px;padding:14px;font-size:14px;counter-increment:s}
+.steps li strong{display:block;font-size:15px;margin-bottom:4px}
+.steps li strong::before{content:counter(s) " · ";color:var(--orange)}
+.honest{background:var(--ink);color:var(--bg);border-radius:14px;padding:20px;display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.honest h3{margin:0;font-size:20px}
+.honest p{margin:0;max-width:75ch}
+.tip{font-size:13px;color:var(--mute);margin:0}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <claude-header class="top">
+    <h1>Würfelohr</h1>
+    <p>Rät die Augenzahl eines Würfels unter dem Becher, nur aus dem Klang der Aufpralle und der Becherbewegung im Video.</p>
+  </claude-header>
+
+  <div class="app">
+    <section class="stage" id="stage" aria-label="Analyse">
+      <div class="panels">
+        <figure class="panel" id="left">
+          <video id="vid" playsinline preload="auto" hidden></video>
+          <canvas id="cam" aria-label="Kamerabild der Demo"></canvas>
+          <span class="chip" id="chipL">Becher wird geschüttelt</span>
+        </figure>
+        <figure class="panel" id="right">
+          <canvas id="sim" aria-label="Physiksimulation"></canvas>
+          <svg id="lead" aria-hidden="true"><polyline id="leadLine" points=""></polyline></svg>
+          <div id="vlab" class="mono">Würfel · v 0.00 m/s</div>
+          <div id="rim" class="mono">Becher <b id="rimv">+0.00, +0.00</b><span class="u"> cm</span></div>
+          <div id="busy" hidden><span id="busyText">Simuliere …</span><div class="bar"><i id="busyBar"></i></div></div>
+          <span class="chip" id="chipR">Becherbewegung</span>
+          <span class="meta mono">Starrkörper · 240 Hz</span>
+        </figure>
+      </div>
+      <div class="tl" id="tlBox"><canvas id="tl" aria-label="Zeitleiste mit Tonspur, Hits und Sim-Kontakten"></canvas></div>
+      <p id="foot" class="mono">Lade Demo …</p>
+    </section>
+
+    <aside class="side">
+      <div class="card">
+        <h2>Dein Wurf</h2>
+        <div class="row">
+          <label class="btn primary" for="fileCap">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="6" width="14" height="12" rx="2"/><path d="M16 10l6-3v10l-6-3z"/></svg>
+            Video aufnehmen
+          </label>
+          <input type="file" id="fileCap" accept="video/*" capture="environment">
+          <label class="btn" for="filePick">Video wählen</label>
+          <input type="file" id="filePick" accept="video/*">
+        </div>
+        <p class="lbl" id="faceLbl">Welche Zahl lag vor dem Schütteln oben?</p>
+        <div class="seg" id="startFace" role="group" aria-labelledby="faceLbl"></div>
+        <div class="row">
+          <button class="btn" id="play" type="button">Abspielen mit Ton</button>
+          <button class="btn" id="redo" type="button" disabled>Neu berechnen</button>
+          <button class="btn" id="demo" type="button">Neue Demo</button>
+        </div>
+        <p class="tip">Handy ruhig halten, Becher von schräg oben filmen, leiser Raum. Erst Würfel zeigen, dann Becher drüber, schütteln, abheben. Bis 30 s.</p>
+      </div>
+
+      <div class="card" aria-live="polite">
+        <h2>Vorhersage</h2>
+        <div class="pred">
+          <svg id="predDie" viewBox="0 0 100 100" aria-hidden="true"></svg>
+          <div><div class="num" id="predNum">–</div><div class="sub" id="predSub">wird berechnet</div></div>
+        </div>
+        <div class="dist" id="dist"></div>
+        <p id="status"></p>
+        <div id="revealBox" hidden>
+          <p class="lbl">Becher hoch. Was liegt wirklich oben?</p>
+          <div class="faces" id="faces"></div>
+        </div>
+        <p id="verdict"></p>
+      </div>
+
+      <div class="card">
+        <h2>Ehrliche Bilanz</h2>
+        <div class="stat"><p id="statReal">Echte Würfe: noch keine</p><div class="track"><i id="barReal"></i><b title="Raten: 17 %"></b></div></div>
+        <div class="stat"><p id="statDemo">Demo: noch keine</p><div class="track"><i id="barDemo"></i><b title="Raten: 17 %"></b></div></div>
+        <p class="tip">Der Strich markiert 17 %: so oft trifft, wer einfach rät.</p>
+      </div>
+    </aside>
+  </div>
+
+  <section class="how">
+    <h2>So rechnet es</h2>
+    <ol class="steps">
+      <li><strong>Hören</strong>Ein Hochpass über 1,5 kHz plus Hüllkurve findet jeden hellen Klick in der Tonspur.</li>
+      <li><strong>Sehen</strong>Blockvergleich verfolgt den Becher Bild für Bild und macht daraus eine Bewegung in Zentimetern.</li>
+      <li><strong>Simulieren</strong>Starrkörper-Physik mit 240 Hz: Würfel 16 mm, bauchiger Becher, Teppich mit Reibung.</li>
+      <li><strong>Abgleichen</strong>Ein Partikelfilter lässt 1.500 Würfel gleichzeitig laufen. Wessen Kontakte auf echten Hits liegen, überlebt.</li>
+      <li><strong>Ablesen</strong>Die Augenzahlen der Überlebenden, wenn alles ruht, ergeben Vorhersage und Sicherheit.</li>
+    </ol>
+    <div class="honest">
+      <h3>Ehrlich gesagt</h3>
+      <p>Die Sim-Kontakte landen am Ende fast alle auf echten Hits. Die Augenzahl stimmt trotzdem oft nicht. Ein geschüttelter Würfel ist chaotisch: 0,1 mm Unterschied am Start ergibt schon eine andere Zahl, und der Zeitpunkt eines Klicks verrät nicht, auf welcher Kante der Würfel gerade liegt.</p>
+      <p id="honestNum">Selbst in der Demo, wo Physik und Becherbewegung exakt bekannt sind, lag die App in 40 Testwürfen 7 Mal richtig: 17,5 %. Raten schafft 16,7 %. Die Bilanz oben zählt mit, was bei dir rauskommt.</p>
+    </div>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="physics.js"></script>
+<script src="audio.js"></script>
+<script src="view.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
