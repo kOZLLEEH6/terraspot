@@ -730,7 +730,16 @@
   });
 
   /* ---------- Start ---------- */
-  if (!views) $('foot').textContent = '3D-Ansicht konnte nicht laden. Ton und Zeitleiste funktionieren trotzdem.';
+  if (!views) {
+    vlab.hidden = true;
+    $('lead').style.display = 'none';
+    for (const id of ['left', 'right']) {
+      const p = document.createElement('p');
+      p.textContent = '3D-Ansicht konnte nicht laden. Ton, Hits und Vorhersage laufen trotzdem.';
+      p.style.cssText = 'position:absolute;inset:40% 16px auto;margin:0;text-align:center;font-size:14px;color:var(--mute)';
+      $(id).appendChild(p);
+    }
+  }
   showStats();
   setPred(null);
   playLabel();
